@@ -8,6 +8,7 @@ svg{cursor:crosshair}.controls{display:flex;align-items:center;gap:14px;flex-wra
 select,.controls input[type=date]{background:white;color:inherit;border:1px solid #ccd7db;border-radius:6px;font:inherit;padding:8px;width:auto}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:12px 0}.tiles button{padding:10px 2px}.tiles button:focus,.tiles button:hover{outline:2px solid #102b42}.tiles b{font:600 14px system-ui;margin:4px}.metrics{background:#122f46;color:white}.metrics small{color:#c4d7e1}.metrics hr{border:0;border-top:1px solid #365064;margin:14px 0}.metrics b{font-size:22px}.controls label{color:#415c70;font-size:13px}#monthDetail{min-height:45px}section+section{margin-top:14px}.pair section,.grid section{margin:0}
 @media(max-width:650px){.tiles{grid-template-columns:repeat(3,1fr)}.controls{gap:8px}.controls label{display:grid}.controls input[type=date]{width:139px}}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:20px}.flow>*{border-left:2px solid #8fbfb9;padding-left:14px;line-height:1.6}.flow em,summary{display:block;color:#08655d;font-style:normal;font-weight:600;margin-bottom:5px}summary{display:list-item;cursor:pointer}.findings{margin:0 0 16px;background:#eef7f5}.intro{font-size:16px;max-width:760px;margin-top:-10px}a{color:#07675e}nav{flex-wrap:wrap;gap:0 20px}nav button{padding:12px 0}
 </style><div hidden id=bubble role=tooltip></div>
 <header><div class=bar><strong>Ortis Tegra</strong><span>Global Equity Fund &nbsp; / &nbsp; USD</span><button onclick="help()">Glossary &nbsp; ↗</button></div></header>
 <main><nav></nav><div id=screen></div><footer></footer></main><dialog id=modal></dialog>
@@ -15,7 +16,19 @@ select,.controls input[type=date]{background:white;color:inherit;border:1px soli
 const [historyRows,snapshots,rates]=__DATA__, $=s=>document.querySelector(s),cash=650000
 let end=historyRows.length-1,hold,last,nav,blend=false
 const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:2}),usd=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD'}),pct=x=>(100*x).toFixed(2)+'%'
-const defs={'Net asset value':'USD market value of holdings plus cash. This simulation assumes no liabilities, fees or accrued income.','Period return':'Ending NAV divided by starting NAV minus one. No external flows or distributions occur in this sample.','Cash balance':'Uninvested USD cash held constant throughout the simulation.','Equity exposure':'Equity market value divided by NAV.','Volatility':'Sample standard deviation of daily returns multiplied by √252.','Maximum drawdown':'Largest decline from a running peak during the selected period, expressed as a negative return.','Sharpe ratio':'Mean daily return less the assumed daily risk-free rate, divided by daily return standard deviation and multiplied by √252. The selected annual rate is converted to an equivalent daily rate over 252 sessions.','Benchmark':'Simulated equity index in USD. The blended alternative starts with 80% in the index and 20% in zero-yield cash, without rebalancing. Both series start at 100 for comparison.','Unrealized P/L':'Closing market value less opening cost, both translated at their respective USD exchange rates.','Reconciliation':'Compare book quantities and cash with a separate custodian statement. Any quantity mismatch or cash difference over EUR 0.01 blocks this example.'}
+const defs={
+'Net asset value':'What the portfolio is worth in dollars. Add the shares and cash, then subtract any debts. This example has no debt.',
+'Period return':'How much the portfolio gained or lost between the two dates. A rise from $100 to $105 is a 5% return.',
+'Cash balance':'Money held in dollars and available to invest.',
+'Equity exposure':'The share of total value invested in stocks. The rest is cash.',
+'Volatility':'How much daily returns vary, expressed on a yearly scale. Higher numbers mean wider swings.',
+'Maximum drawdown':'The largest fall from a previous high during this period. A drop from $100 to $85 is a 15% decline.',
+'Sharpe ratio':'How much the portfolio earned above the assumed low-risk rate for each unit of risk. A negative score means it earned less than that rate on average.',
+'Benchmark':'A reference for comparison. Both lines start at 100 so you can compare growth. The mixed option starts with 80% in stocks and 20% in cash.',
+'Unrealized P/L':'The gain or loss since the first available date on shares still held. It includes changes in exchange rates.',
+'Reconciliation':'Comparing two sets of records to find differences. A missing purchase can leave too much cash and too few shares on the books.',
+'Exchange rate effect':'We value the same closing shares twice using the first and last exchange rates. The difference isolates the effect of the euro at closing prices.'
+}
 function help(k){modal.innerHTML='<button style="float:right" onclick="modal.close()">Close</button>'+Object.entries(defs).filter(([name])=>!k||name==k).map(([n,d])=>'<h2>'+n+'</h2><p>'+d+'</p>').join('');modal.showModal();modal.scrollTop=0}
 
 function hideTip(){
@@ -39,7 +52,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('svg,.info'))hi
 const info=k=>`<button class=info aria-label="About ${k}" data-key="${k}" aria-describedby="bubble" onpointerenter="explain(this)" onfocus="explain(this)" onblur="hideTip()" onpointerleave="hideTip()" onclick="explain(this)">ⓘ</button>`
 const cards=o=>'<div class=grid>'+Object.entries(o).map(([k,v])=>`<section><small>${k}</small>${info(k)}<b>${v}</b></section>`).join('')+'</div>'
 let rate=4,page=0,days=end,correct=false,sort=5,dir=-1
-const names=['Overview','Holdings & exposure','Performance & risk','Reconciliation']
+const names=['Overview','Holdings & exposure','Performance & risk','Reconciliation','Data & methodology']
 function chart(a){
  const series=page===0?[a.map(r=>r[2]/1e6)]:[2,1].map(k=>a.map(r=>100*r[k]/a[0][k]))
  const lo=Math.min(...series.flat()),hi=Math.max(...series.flat()),x=i=>65+i*605/(a.length-1),y=v=>212-185*(v-lo)/(hi-lo)
@@ -70,7 +83,7 @@ function holdings(){
  let q=$('input')?.value.toLowerCase()||''
  let rows=hold.map(h=>[...h,h[5]/nav]).filter(h=>(!page||[1,2].every(k=>!$("#f"+k).value||$("#f"+k).value===h[k]))&&h.slice(0,3).join(' ').toLowerCase().includes(q)).sort((a,b)=>dir*(typeof a[sort]=='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]))
  if(!page)rows=rows.slice(0,5)
- $('#list').innerHTML=rows.length?table(['Security','Sector','CCY','Units','Local price','Value ($)','Unrealized P/L ($)','Weight'].map((s,i)=>page?`<button onclick="dir=sort===${i}?-dir:1;sort=${i};holdings()">${s}${sort===i?(dir>0?' ↑':' ↓'):''}</button>`:s),rows.map(h=>h.map((v,i)=>i===7?pct(v):fmt(v)))):'No matching holdings'
+ $('#list').innerHTML=rows.length?table(['Security','Sector','Currency','Units','Local price','Value ($)','Unrealized P/L ($)','Weight'].map((s,i)=>page?`<button onclick="dir=sort===${i}?-dir:1;sort=${i};holdings()">${s}${sort===i?(dir>0?' ↑':' ↓'):''}</button>`:s),rows.map(h=>h.map((v,i)=>i===7?pct(v):fmt(v)))):'No matching holdings'
 }
 
 function dates(){
@@ -104,6 +117,37 @@ function risk(a){
  <section><h2>Drawdown from peak</h2><small>0% · previous high</small><svg viewBox="0 0 580 114" role="img" aria-label="Drawdown over selected period"><polygon points="0,3 ${points} 580,3" fill="#f7e4db"/><polyline points="${points}" fill="none" stroke="#b65631" stroke-width="2"/></svg>
  <b>${pct(min)}</b><p>${min===0?'No decline in this period.':'Peak '+a[base][0]+' · Trough '+a[trough][0]+'<br>'+(recovery<0?'Unrecovered at period end':'Recovered '+a[recovery][0]+' · '+(recovery-base)+' sessions from peak')}</p></section></div>`
 }
+function findings(a){
+ const sectors={},months={}
+ let impact=0
+ for(const [,sector,ccy,qty,price,value] of hold){
+  sectors[sector]=(sectors[sector]||0)+value
+  if(ccy==='EUR')impact+=value-Math.round(qty*price*rates[a[0][0]]*100)/100
+ }
+ for(const [i,row] of a.entries()){
+  if(!i)continue
+  const key=row[0].slice(0,7)
+  months[key]??={start:a[i-1][2]}
+  months[key].gain=row[2]/months[key].start-1
+ }
+ const [sector,total]=Object.entries(sectors).sort((a,b)=>b[1]-a[1])[0]
+ const [month,result]=Object.entries(months).sort((a,b)=>b[1].gain-a[1].gain)[0]
+ const label=new Date(month+'-01').toLocaleString('en',{month:'long',timeZone:'UTC'})
+ return `<section class="findings"><h2>What stands out</h2><div class="flow">
+ <div><em>Largest sector</em>${sector} accounts for ${pct(total/nav)} of the portfolio on ${last[0]}.</div>
+ <div><em>Exchange rate effect ${info('Exchange rate effect')}</em>At closing prices, the change in the euro ${Math.abs(impact)<.005?'had no effect':(impact>0?'added ':'removed ')+usd(Math.abs(impact))} compared with using the starting rate.</div>
+ <div><em>Best monthly result</em>${label} returned ${pct(result.gain)}. Only dates within your selection count.</div></div></section>`
+}
+function methods(){
+ const sample=hold.find(h=>h[2]==='EUR')
+ return `<section><h2>How the numbers are built</h2><p>Select a step to see the calculation or check behind it.</p>
+ <div class=flow>
+ <details open><summary>1. Match by date</summary>Python pairs ten simulated share prices with each of 250 historical euro rates from <a href="https://fred.stlouisfed.org/series/DEXUSEU">FRED</a>. Days without a published rate are skipped.</details>
+ <details><summary>2. Convert to dollars</summary>DuckDB SQL calculates 2,500 values. For ${sample[0]} on ${last[0]}, ${fmt(sample[3])} shares × €${sample[4].toFixed(2)} × ${rates[last[0]].toFixed(4)} dollars per euro = ${usd(sample[5])}.</details>
+ <details><summary>3. Check the totals</summary>Python checks for ten distinct investments each day. On ${last[0]}, investments of ${usd(nav-cash)} plus ${usd(cash)} cash equal ${usd(nav)}. The build stops if the daily totals disagree.</details></div>
+ <p>JavaScript recalculates returns and risk when you change dates. The holdings and cash stay fixed. All prices and benchmarks are simulated. Only the exchange rates come from real markets.</p>
+ <a href="https://github.com/yousufadnan52/ortis-tegra/blob/main/valuation.sql">View the SQL</a> · <a href="https://github.com/yousufadnan52/ortis-tegra">Read the analysis</a></section>`
+}
 function render(){
  hideTip()
  $('nav').innerHTML=names.map((n,i)=>`<button class="${i===page?'active':''}" onclick="page=${i};sort=5;dir=-1;render()">${n}</button>`).join('')
@@ -111,13 +155,15 @@ function render(){
  if(blend)for(const r of a.slice(1))r[1]=.8*r[1]+.2*a[0][1]
  last=a.at(-1);nav=last[2];hold=snapshots[last[0]]
  const ret=nav/a[0][2]-1
- let html=`<div class="flex top"><div><h1>${page?names[page]:'Portfolio overview'}</h1><small>Simulated equities · Historical FX &nbsp; / &nbsp; As of ${last[0]}</small></div>${page%2?'':'<div class=line>'+[21,63,126,historyRows.length-1].map(n=>`<button class="${days===n?'active':''}" onclick="end=Math.max(end,${n});days=${n};render()">${n}D</button>`).join('')+'</div>'}</div>`
- if(page%2===0)html+=`<div class=controls><label>Lookback &nbsp;<input type=range min=5 max="${end}" value="${days}" oninput="this.nextElementSibling.textContent=this.value+' sessions'" onchange="days=+this.value;render()"><output>${days} sessions</output></label>
+ let html=`<div class="flex top"><div><h1>${page?names[page]:'Portfolio analytics'}</h1><small>Simulated equities · Historical FX &nbsp; / &nbsp; As of ${last[0]}</small></div>${page%2||page===4?'':'<div class=line>'+[21,63,126,historyRows.length-1].map(n=>`<button class="${days===n?'active':''}" onclick="end=Math.max(end,${n});days=${n};render()">${n}D</button>`).join('')+'</div>'}</div>`
+ if(!page)html+='<p class=intro>Compare investments in dollars, see what changed their value and find missing trades that a total alone can hide.</p>'
+ if(page===4)html+=methods()
+ if(page===0||page===2)html+=`<div class=controls><label>Period &nbsp;<input type=range min=5 max="${end}" value="${days}" oninput="this.nextElementSibling.textContent=this.value+' sessions'" onchange="days=+this.value;render()"><output>${days} sessions</output></label>
  ${page===2?'<label>Annual risk-free rate (%) <input type=number min=0 max=20 step=0.01 value="'+rate+'" onchange="if(this.value && this.reportValidity()){rate=+this.value;render()}else this.value=rate"></label>':''}
  <button onclick="days=end=historyRows.length-1;blend=false;rate=4;render()">Reset</button></div>`
- if(page%2===0)html+=`<div class=controls><label>From <input id=from type=date min="2025-01-02" max="2025-12-31" value="${a[0][0]}"></label><label>To <input id=to type=date min="2025-01-02" max="2025-12-31" value="${last[0]}"></label><button class=cta onclick="dates()">Apply dates</button>${page===2?'<label>Benchmark <select onchange="blend=!!this.selectedIndex;render()"><option>Equity index</option><option '+(blend?'selected':'')+'>80% equity / 20% cash</option></select></label>':''}<span id=warning role=alert></span></div>`
+ if(page===0||page===2)html+=`<div class=controls><label>From <input id=from type=date min="2025-01-02" max="2025-12-31" value="${a[0][0]}"></label><label>To <input id=to type=date min="2025-01-02" max="2025-12-31" value="${last[0]}"></label><button class=cta onclick="dates()">Apply dates</button>${page===2?'<label>Benchmark <select onchange="blend=!!this.selectedIndex;render()"><option>Equity index</option><option '+(blend?'selected':'')+'>80% equity / 20% cash</option></select></label>':''}<span id=warning role=alert></span></div>`
  if(page!==3)html+=`<p>EUR/USD &nbsp; <span style="font-weight:600">${rates[last[0]].toFixed(4)}</span> USD per EUR &nbsp; · &nbsp; <a style="color:#076b63" href="https://fred.stlouisfed.org/series/DEXUSEU" target="_blank" rel="noopener">Federal Reserve via FRED · DEXUSEU</a> &nbsp; · &nbsp; 2025 snapshot</p>`
- if(!page)html+=cards({'Net asset value':usd(nav),'Period return':pct(ret),'Cash balance':usd(cash),'Equity exposure':pct(1-cash/nav)})+'<div class=pair>'+chart(a)+bars(1)+'</div>'
+ if(!page)html+=cards({'Net asset value':usd(nav),'Period return':pct(ret),'Cash balance':usd(cash),'Equity exposure':pct(1-cash/nav)})+findings(a)+'<div class=pair>'+chart(a)+bars(1)+'</div>'
  if(page<2)html+='<section><div class=flex><h2>'+(page?'All holdings '+info('Unrealized P/L'):'Largest positions')+'</h2>'+(page?filters()+'<input placeholder="Search security, sector or currency" oninput="holdings()">':'<button onclick="page=1;render()">View all holdings →</button>')+'</div><div id=list style="overflow:auto"></div></section>'+(page?bars(2):'')
  if(page===2){
  let r=a.slice(1).map((v,i)=>v[2]/a[i][2]-1),avg=r.reduce((x,y)=>x+y)/days,sd=Math.sqrt(r.reduce((s,v)=>s+(v-avg)**2,0)/(days-1)),peak=0,dd=0
@@ -126,7 +172,7 @@ function render(){
  }
  if(page===3){
  let u=correct?12:10,c=correct?400:500,blocked=u!==12||Math.abs(c-400)>.01
- html+='<section><small>SEPARATE TRAINING ACCOUNT · EUR</small><h2>Missing purchase '+info('Reconciliation')+'</h2><p>Opening balance of 10 shares and €500. The custodian recorded a purchase of two shares at €50 each. The closing price is also €50.</p><h2 style="color:'+(blocked?'#a14d18':'#08756d')+'">'+(blocked?'Publication blocked · Two differences':'Ready for review · No differences')+'</h2>'+table(['Measure','Book','Custodian','Difference'],[['Shares',u,12,u-12],['Cash (EUR)',c,400,c-400],['NAV (USD)',fmt((u*50+c)*1.1),fmt(1100),0]])+'<p>At 1.10 USD per EUR, both records value the account at $1,100. The cash and position differences offset each other.</p><button class=cta onclick="correct=!correct;render()">'+(correct?'Reset example':'Replay with missing purchase included')+'</button></section>'
+ html+='<section><small>SEPARATE EXAMPLE · EUR</small><h2>Missing purchase '+info('Reconciliation')+'</h2><p>Opening balance of 10 shares and €500. The bank recorded a purchase of two shares at €50 each. The closing price is also €50.</p><h2 style="color:'+(blocked?'#a14d18':'#08756d')+'">'+(blocked?'Publication blocked · Two differences':'Ready for review · No differences')+'</h2>'+table(['Measure','Internal records','Bank statement','Difference'],[['Shares',u,12,u-12],['Cash (EUR)',c,400,c-400],['Total (USD)',fmt((u*50+c)*1.1),fmt(1100),0]])+'<p>At 1.10 USD per EUR, both records value the account at $1,100. '+(blocked?'The internal records show two fewer shares and €100 too much cash. Checking the total alone would miss the error.':'Both the share count and cash now match the bank statement.')+'</p><button class=cta onclick="correct=!correct;render()">'+(correct?'Reset example':'Replay with missing purchase included')+'</button></section>'
  }
  $('#screen').innerHTML=html;if(page<2)holdings();if(page===2)showMonth(0)
  $('footer').textContent='Illustrative portfolio · Fixed positions and cash · FRED observation dates · D denotes return observations · No fees, dividends or external flows'
