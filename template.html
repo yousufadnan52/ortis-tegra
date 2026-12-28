@@ -1,0 +1,135 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Ortis Tegra | Portfolio review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#132e46;font:14px/1.5 system-ui;font-variant-numeric:tabular-nums}header{background:#102b42;color:white}main,.bar{max-width:1240px;margin:auto;padding:0 4%}.bar,.flex{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.bar{padding-block:18px}strong{font:24px Georgia;letter-spacing:.4px}strong:before{content:'◩';color:#7cd1c0;margin-right:10px}small,p{color:#556b7b}button,input{font:inherit;cursor:pointer;color:inherit;background:none;border:none;padding:9px 12px;border-radius:6px}input,.line{border:1px solid #ccd7db;background:white}nav{border-bottom:1px solid #dae1e4;display:flex;overflow:auto;gap:24px}nav button{white-space:nowrap;padding:18px 0;border-radius:0;border-bottom:3px solid transparent}button:hover,.active{color:#08756d;background:#e6f4f0}nav .active{background:none;border-color:#08756d;font-weight:600}h1{font:32px Georgia;margin:0}h2{font-size:16px;margin:0 0 14px}.top{margin:28px 0 20px}.grid,.pair{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}.pair{grid-template-columns:1.9fr 1fr}section,dialog{background:white;border:1px solid #dfe5e7;border-radius:12px;padding:21px;min-width:0;overflow:auto}b{font-size:clamp(16px,1.8vw,26px);display:block;margin-top:8px;font-weight:600}i{font-style:normal;color:#08756d}.info{padding:0 5px;color:#537182}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #edf0f2;padding:12px 9px}th{font-weight:500;color:#546d81;background:#f6f8fa}td:first-child,th:first-child{text-align:left}dialog{width:min(500px,96vw);color:inherit}dialog::backdrop{background:#102b4270}.track{background:#eef2f5;height:7px;margin:5px 0 13px;border-radius:8px}.track div{height:100%;border-radius:8px}svg{display:block;width:100%}footer{margin:22px 0;color:#566f80;font-size:12px}.cta{color:white;background:#096e68}#tip{min-height:24px;color:#096e68}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.pair{grid-template-columns:100%}section{padding:11px}b{font-size:clamp(13px,4vw,22px)}h1{font-size:26px}nav{gap:15px}.bar{font-size:12px}small{font-size:11px}}
+
+#bubble{position:fixed;z-index:9;white-space:pre-line;max-width:min(285px,88vw);background:#102b42;color:white;padding:12px 15px;border-radius:8px;box-shadow:0 6px 22px #102b422a;pointer-events:none;font-size:13px}
+svg{cursor:crosshair}.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}.controls input{width:90px;background:white;border:1px solid #ccd7db}.controls input[type=range]{width:min(270px,65vw);accent-color:#08756d}.info{font-size:15px}#tip{font-size:13px}
+select,.controls input[type=date]{background:white;color:inherit;border:1px solid #ccd7db;border-radius:6px;font:inherit;padding:8px;width:auto}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:12px 0}.tiles button{padding:10px 2px}.tiles button:focus,.tiles button:hover{outline:2px solid #102b42}.tiles b{font:600 14px system-ui;margin:4px}.metrics{background:#122f46;color:white}.metrics small{color:#c4d7e1}.metrics hr{border:0;border-top:1px solid #365064;margin:14px 0}.metrics b{font-size:22px}.controls label{color:#415c70;font-size:13px}#monthDetail{min-height:45px}section+section{margin-top:14px}.pair section,.grid section{margin:0}
+@media(max-width:650px){.tiles{grid-template-columns:repeat(3,1fr)}.controls{gap:8px}.controls label{display:grid}.controls input[type=date]{width:139px}}
+</style><div hidden id=bubble role=tooltip></div>
+<header><div class=bar><strong>Ortis Tegra</strong><span>Global Equity Fund &nbsp; / &nbsp; USD</span><button onclick="help()">Glossary &nbsp; ↗</button></div></header>
+<main><nav></nav><div id=screen></div><footer></footer></main><dialog id=modal></dialog>
+<script>
+const [historyRows,snapshots,rates]=__DATA__, $=s=>document.querySelector(s),cash=650000
+let end=historyRows.length-1,hold,last,nav,blend=false
+const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:2}),usd=x=>x.toLocaleString('en-US',{style:'currency',currency:'USD'}),pct=x=>(100*x).toFixed(2)+'%'
+const defs={'Net asset value':'USD market value of holdings plus cash. This simulation assumes no liabilities, fees or accrued income.','Period return':'Ending NAV divided by starting NAV minus one. No external flows or distributions occur in this sample.','Cash balance':'Uninvested USD cash held constant throughout the simulation.','Equity exposure':'Equity market value divided by NAV.','Volatility':'Sample standard deviation of daily returns multiplied by √252.','Maximum drawdown':'Largest decline from a running peak during the selected period, expressed as a negative return.','Sharpe ratio':'Mean daily return less the assumed daily risk-free rate, divided by daily return standard deviation and multiplied by √252. The selected annual rate is converted to an equivalent daily rate over 252 sessions.','Benchmark':'Simulated equity index in USD. The blended alternative starts with 80% in the index and 20% in zero-yield cash, without rebalancing. Both series start at 100 for comparison.','Unrealized P/L':'Closing market value less opening cost, both translated at their respective USD exchange rates.','Reconciliation':'Compare book quantities and cash with a separate custodian statement. Any quantity mismatch or cash difference over EUR 0.01 blocks this example.'}
+function help(k){modal.innerHTML='<button style="float:right" onclick="modal.close()">Close</button>'+Object.entries(defs).filter(([name])=>!k||name==k).map(([n,d])=>'<h2>'+n+'</h2><p>'+d+'</p>').join('');modal.showModal();modal.scrollTop=0}
+
+function hideTip(){
+ bubble.hidden=true
+ const marks=$('#marks')
+ if(marks)marks.innerHTML=''
+}
+function pop(text,x,y){
+ bubble.textContent=text
+ bubble.hidden=false
+ bubble.style.left=Math.max(6,Math.min(x+12,innerWidth-bubble.offsetWidth-8))+'px'
+ bubble.style.top=Math.max(5,y-bubble.offsetHeight-14<0?y+22:y-bubble.offsetHeight-14)+'px'
+}
+function explain(el){
+ const b=el.getBoundingClientRect(),k=el.dataset.key
+ pop(k+'\n'+defs[k],b.left,b.top)
+}
+addEventListener('scroll',hideTip,true)
+addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('svg,.info'))hideTip()})
+const info=k=>`<button class=info aria-label="About ${k}" data-key="${k}" aria-describedby="bubble" onpointerenter="explain(this)" onfocus="explain(this)" onblur="hideTip()" onpointerleave="hideTip()" onclick="explain(this)">ⓘ</button>`
+const cards=o=>'<div class=grid>'+Object.entries(o).map(([k,v])=>`<section><small>${k}</small>${info(k)}<b>${v}</b></section>`).join('')+'</div>'
+let rate=4,page=0,days=end,correct=false,sort=5,dir=-1
+const names=['Overview','Holdings & exposure','Performance & risk','Reconciliation']
+function chart(a){
+ const series=page===0?[a.map(r=>r[2]/1e6)]:[2,1].map(k=>a.map(r=>100*r[k]/a[0][k]))
+ const lo=Math.min(...series.flat()),hi=Math.max(...series.flat()),x=i=>65+i*605/(a.length-1),y=v=>212-185*(v-lo)/(hi-lo)
+ let svg='<svg viewBox="0 0 680 254" role="img" aria-label="Portfolio history"><defs><linearGradient id=g x2="0" y2="1"><stop stop-color="#0c9786" stop-opacity=".22"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>'
+ for(let i=0;i<=4;i++){
+ let v=lo+(hi-lo)*i/4
+ svg+=`<path d="M65 ${y(v)}H670" stroke="#e5ebee"/><text x="0" y="${y(v)+5}" fill="#637987">${v.toFixed(2)}</text>`
+ let j=Math.round((a.length-1)*i/4)
+ svg+=`<text x="${x(j)-33}" y="244" fill="#637987">${a[j][0].slice(5)}</text>`
+ }
+ series.forEach((s,k)=>{let path='M'+s.map((v,i)=>x(i)+' '+y(v)).join(' L')
+ if(!k)svg+=`<path d="${path}L670 212H65Z" fill="url(#g)"/>`
+ svg+=`<path d="${path}" fill="none" stroke="${k?'#526ca0':'#008476'}" stroke-width="2.6"/>`})
+ window.inspectPoint=e=>{let r=e.currentTarget.getBoundingClientRect(),i=Math.max(0,Math.min(a.length-1,Math.round(((e.clientX-r.left)*680/r.width-65)/605*(a.length-1))))
+ $('#marks').innerHTML=`<path d="M${x(i)} 20V212" stroke="#64788b" stroke-dasharray="4 3"/>`+series.map((line,k)=>`<circle cx="${x(i)}" cy="${y(line[i])}" r="5" stroke="white" stroke-width="2" fill="${k?'#526ca0':'#008476'}"/>`).join('')
+ const text=page===0?'NAV  '+usd(a[i][2])+'\nPeriod to date  '+pct(a[i][2]/a[0][2]-1):'Fund  '+pct(series[0][i]/100-1)+'\nBenchmark  '+pct(series[1][i]/100-1)
+ pop(a[i][0]+'\n'+text,e.clientX,e.clientY)
+ $('#tip').textContent=a[i][0]+'  ·  '+(page===0?usd(a[i][2]):series.map(s=>s[i].toFixed(2)).join(' / '))}
+ return '<section><h2>'+(page===0?'Net asset value · USD millions':'<i>Fund</i> / Benchmark '+info('Benchmark')+' · indexed to 100')+'</h2><div id=tip>'+a[0][0]+' — '+last[0]+'</div>'+svg.replace('<svg','<svg onpointerleave="hideTip()" onpointermove="inspectPoint(event)" onclick="inspectPoint(event)"')+'<g id=marks></g></svg></section>'
+}
+function bars(k){
+ let sums={};for(let h of hold)sums[h[k]]=(sums[h[k]]||0)+h[5]
+ if(k===2)sums.USD+=cash;else sums.Cash=cash
+ return '<section><h2>'+(k===2?'Fund currency exposure':'Sector allocation')+' · % of NAV</h2>'+Object.entries(sums).sort((a,b)=>b[1]-a[1]).map(([key,v],i)=>`<div class=flex>${key}<span>${pct(v/nav)}</span></div><div class=track><div style="width:${100*v/nav}%;background:${['#087b72','#215074','#448797','#6685ae','#799c98','#98a9bb'][i]}"></div></div>`).join('')+'</section>'
+}
+function table(head,rows){return '<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function holdings(){
+ let q=$('input')?.value.toLowerCase()||''
+ let rows=hold.map(h=>[...h,h[5]/nav]).filter(h=>(!page||[1,2].every(k=>!$("#f"+k).value||$("#f"+k).value===h[k]))&&h.slice(0,3).join(' ').toLowerCase().includes(q)).sort((a,b)=>dir*(typeof a[sort]=='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]))
+ if(!page)rows=rows.slice(0,5)
+ $('#list').innerHTML=rows.length?table(['Security','Sector','CCY','Units','Local price','Value ($)','Unrealized P/L ($)','Weight'].map((s,i)=>page?`<button onclick="dir=sort===${i}?-dir:1;sort=${i};holdings()">${s}${sort===i?(dir>0?' ↑':' ↓'):''}</button>`:s),rows.map(h=>h.map((v,i)=>i===7?pct(v):fmt(v)))):'No matching holdings'
+}
+
+function dates(){
+ let start=historyRows.findIndex(r=>r[0]>=$('#from').value)
+ let finish=historyRows.findLastIndex(r=>r[0]<=$('#to').value)
+ if(!$('#from').value||!$('#to').value||start<0||finish-start<5){
+ $('#warning').textContent='Select at least five return intervals within the sample.';return}
+ end=finish;days=end-start;render()
+}
+function filters(){
+ return [1,2].map(k=>`<select id="f${k}" aria-label="${k===1?'Sector':'Currency'}" onchange="holdings()"><option value="">All ${k===1?'sectors':'currencies'}</option>${[...new Set(hold.map(h=>h[k]))].sort().map(x=>'<option>'+x+'</option>').join('')}</select>`).join('')
+}
+function risk(a){
+ const fund=a.at(-1)[2]/a[0][2]-1,ref=a.at(-1)[1]/a[0][1]-1
+ let peak=0,top=0,trough=0,base=0,min=0
+ const path=a.map((r,j)=>{
+ if(r[2]>=peak){peak=r[2];top=j}
+ const depth=r[2]/peak-1
+ if(depth<min){min=depth;trough=j;base=top}
+ return (j*580/days)+','+(4+depth/(min||-1)*100)
+ })
+ const recovery=a.findIndex((r,j)=>j>trough&&r[2]>=a[base][2])
+ let high=0
+ const points=a.map((r,j)=>{high=Math.max(high,r[2]);return j*580/days+','+(3+(r[2]/high-1)/(min||-1)*104)}).join(' ')
+ const buckets={}
+ a.slice(1).forEach((r,j)=>{let key=r[0].slice(0,7);buckets[key]??=[a[j]];buckets[key][1]=r})
+ const months=Object.entries(buckets).map(([k,[first,close]])=>[new Date(k+'-01T00:00:00Z').toLocaleString('en',{month:'short',timeZone:'UTC'}),close[2]/first[2]-1,close[1]/first[1]-1,first[0],close[0]])
+ window.showMonth=i=>{let [name,f,b,start,finish]=months[i];$('#monthDetail').textContent=start+' → '+finish+' · Fund '+pct(f)+' · Benchmark '+pct(b)}
+ return `<div class=pair>${chart(a)}<section class=metrics><h2>Return comparison</h2><small>Global Equity Fund</small><b>${pct(fund)}</b><hr><small>${blend?'80% equity / 20% cash':'Equity index'} · simulated</small><b>${pct(ref)}</b><hr><small>Active return · percentage points</small><b style="color:#98e0d0">${fund>=ref?'+':''}${((fund-ref)*100).toFixed(2)}</b></section></div>
+ <div class=pair style="grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))"><section><h2>Monthly returns</h2><small>Fund · selected dates only · select a month to compare</small><div class=tiles>${months.map(([n,f],i)=>`<button style="background:${f>=0?'#d9efe9':'#f7e4db'};color:${f>=0?'#075f57':'#8f391e'}" onmouseenter="showMonth(${i})" onfocus="showMonth(${i})" onclick="showMonth(${i})">${n}<b>${pct(f)}</b></button>`).join('')}</div><p id=monthDetail></p></section>
+ <section><h2>Drawdown from peak</h2><small>0% · previous high</small><svg viewBox="0 0 580 114" role="img" aria-label="Drawdown over selected period"><polygon points="0,3 ${points} 580,3" fill="#f7e4db"/><polyline points="${points}" fill="none" stroke="#b65631" stroke-width="2"/></svg>
+ <b>${pct(min)}</b><p>${min===0?'No decline in this period.':'Peak '+a[base][0]+' · Trough '+a[trough][0]+'<br>'+(recovery<0?'Unrecovered at period end':'Recovered '+a[recovery][0]+' · '+(recovery-base)+' sessions from peak')}</p></section></div>`
+}
+function render(){
+ hideTip()
+ $('nav').innerHTML=names.map((n,i)=>`<button class="${i===page?'active':''}" onclick="page=${i};sort=5;dir=-1;render()">${n}</button>`).join('')
+ const a=historyRows.slice(end-days,end+1).map(r=>r.slice())
+ if(blend)for(const r of a.slice(1))r[1]=.8*r[1]+.2*a[0][1]
+ last=a.at(-1);nav=last[2];hold=snapshots[last[0]]
+ const ret=nav/a[0][2]-1
+ let html=`<div class="flex top"><div><h1>${page?names[page]:'Portfolio overview'}</h1><small>Simulated equities · Historical FX &nbsp; / &nbsp; As of ${last[0]}</small></div>${page%2?'':'<div class=line>'+[21,63,126,historyRows.length-1].map(n=>`<button class="${days===n?'active':''}" onclick="end=Math.max(end,${n});days=${n};render()">${n}D</button>`).join('')+'</div>'}</div>`
+ if(page%2===0)html+=`<div class=controls><label>Lookback &nbsp;<input type=range min=5 max="${end}" value="${days}" oninput="this.nextElementSibling.textContent=this.value+' sessions'" onchange="days=+this.value;render()"><output>${days} sessions</output></label>
+ ${page===2?'<label>Annual risk-free rate (%) <input type=number min=0 max=20 step=0.01 value="'+rate+'" onchange="if(this.value && this.reportValidity()){rate=+this.value;render()}else this.value=rate"></label>':''}
+ <button onclick="days=end=historyRows.length-1;blend=false;rate=4;render()">Reset</button></div>`
+ if(page%2===0)html+=`<div class=controls><label>From <input id=from type=date min="2025-01-02" max="2025-12-31" value="${a[0][0]}"></label><label>To <input id=to type=date min="2025-01-02" max="2025-12-31" value="${last[0]}"></label><button class=cta onclick="dates()">Apply dates</button>${page===2?'<label>Benchmark <select onchange="blend=!!this.selectedIndex;render()"><option>Equity index</option><option '+(blend?'selected':'')+'>80% equity / 20% cash</option></select></label>':''}<span id=warning role=alert></span></div>`
+ if(page!==3)html+=`<p>EUR/USD &nbsp; <span style="font-weight:600">${rates[last[0]].toFixed(4)}</span> USD per EUR &nbsp; · &nbsp; <a style="color:#076b63" href="https://fred.stlouisfed.org/series/DEXUSEU" target="_blank" rel="noopener">Federal Reserve via FRED · DEXUSEU</a> &nbsp; · &nbsp; 2025 snapshot</p>`
+ if(!page)html+=cards({'Net asset value':usd(nav),'Period return':pct(ret),'Cash balance':usd(cash),'Equity exposure':pct(1-cash/nav)})+'<div class=pair>'+chart(a)+bars(1)+'</div>'
+ if(page<2)html+='<section><div class=flex><h2>'+(page?'All holdings '+info('Unrealized P/L'):'Largest positions')+'</h2>'+(page?filters()+'<input placeholder="Search security, sector or currency" oninput="holdings()">':'<button onclick="page=1;render()">View all holdings →</button>')+'</div><div id=list style="overflow:auto"></div></section>'+(page?bars(2):'')
+ if(page===2){
+ let r=a.slice(1).map((v,i)=>v[2]/a[i][2]-1),avg=r.reduce((x,y)=>x+y)/days,sd=Math.sqrt(r.reduce((s,v)=>s+(v-avg)**2,0)/(days-1)),peak=0,dd=0
+ for(let row of a){peak=Math.max(peak,row[2]);dd=Math.min(dd,row[2]/peak-1)}
+ html+=cards({'Period return':pct(ret),Volatility:pct(sd*Math.sqrt(252)),'Maximum drawdown':pct(dd),'Sharpe ratio':((avg-((1+rate/100)**(1/252)-1))/sd*Math.sqrt(252)).toFixed(2)})+risk(a)+'<p>Benchmark return '+pct(last[1]/a[0][1]-1)+' · Volatility and Sharpe ratio are annualized. Short periods can produce unstable estimates.</p>'
+ }
+ if(page===3){
+ let u=correct?12:10,c=correct?400:500,blocked=u!==12||Math.abs(c-400)>.01
+ html+='<section><small>SEPARATE TRAINING ACCOUNT · EUR</small><h2>Missing purchase '+info('Reconciliation')+'</h2><p>Opening balance of 10 shares and €500. The custodian recorded a purchase of two shares at €50 each. The closing price is also €50.</p><h2 style="color:'+(blocked?'#a14d18':'#08756d')+'">'+(blocked?'Publication blocked · Two differences':'Ready for review · No differences')+'</h2>'+table(['Measure','Book','Custodian','Difference'],[['Shares',u,12,u-12],['Cash (EUR)',c,400,c-400],['NAV (USD)',fmt((u*50+c)*1.1),fmt(1100),0]])+'<p>At 1.10 USD per EUR, both records value the account at $1,100. The cash and position differences offset each other.</p><button class=cta onclick="correct=!correct;render()">'+(correct?'Reset example':'Replay with missing purchase included')+'</button></section>'
+ }
+ $('#screen').innerHTML=html;if(page<2)holdings();if(page===2)showMonth(0)
+ $('footer').textContent='Illustrative portfolio · Fixed positions and cash · FRED observation dates · D denotes return observations · No fees, dividends or external flows'
+}
+render()
+</script></html>
